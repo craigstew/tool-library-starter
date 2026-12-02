@@ -1,6 +1,6 @@
 tools = [
-    {"id": 1, "name": "Cordless Drill", "category": "power", "description": "18V cordless drill with two batteries and a charger. Good for general household drilling and driving screws.", "loan_period_days": 7, "available": True},
-    {"id": 2, "name": "Circular Saw", "category": "power", "description": "7-1/4 inch circular saw for straight cuts through wood and plywood. Comes with a spare blade.", "loan_period_days": 5, "available": True},
+    {"id": 1, "name": "Cordless Drill", "category": "power", "description": "18V cordless drill with two batteries and a charger. Goodl for general household drilling and driving screws.", "loan_period_days": 7, "available": True},
+    {"id": 2, "name": "Circular Saw", "category": "power", "description": "7-1/4 inch circular saw for straight cuts through wood and pywood. Comes with a spare blade.", "loan_period_days": 5, "available": True},
     {"id": 3, "name": "Pressure Washer", "category": "power", "description": "Electric pressure washer, good for cleaning patios, driveways, and cars. 1800 PSI.", "loan_period_days": 3, "available": False},
     {"id": 4, "name": "Hedge Trimmer", "category": "power", "description": "Corded electric hedge trimmer with a 60cm blade, for trimming hedges and shrubs.", "loan_period_days": 5, "available": True},
     {"id": 5, "name": "Extendable Ladder", "category": "equipment", "description": "Aluminium extendable ladder, reaches up to 6 metres. Good for gutter cleaning and roof access.", "loan_period_days": 7, "available": True},

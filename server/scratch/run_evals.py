@@ -8,7 +8,7 @@ import sys
 import httpx
 
 questions = [
-    # Paste your questions here, in the same order as eval-questions.md
+    # Paste your questions here, in the same order as eval-questions.md\
     "What tools are available for drilling holes or driving screws?",
     "Which garden tools are available to borrow?",
     "How many days can I borrow the cordless drill, and is it currently available?",
