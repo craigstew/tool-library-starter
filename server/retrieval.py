@@ -35,8 +35,6 @@ def build_store():
 
 
 def retrieve(question, k=3):
-    build_store()
-
     scored_entries = []
     q_vector = embed(question)
     for item in store:

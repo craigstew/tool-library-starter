@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from contextlib import asynccontextmanager
 
 from data.loans import loans
-from retrieval import store
+from retrieval import retrieve, store
 from data.members import members
 from data.tools import tools
 from llm import send_message
@@ -128,7 +128,6 @@ MAX_QUESTION_LENGTH = 500
 
 SYSTEM_PROMPT = """You are the assistant for the Neighbourhood Tool Library, a community library where members borrow tools instead of buying them.
 Help members with questions about borrowing, returning and looking after tools.
-You cannot see the library's catalogue, stock levels, loan records or member details. If a question needs any of that, say clearly that you can't check it and suggest asking a volunteer. Never invent tool names, availability, loan periods or prices.
 Keep answers to two or three friendly sentences."""
 
 
@@ -150,9 +149,29 @@ async def ask(body: AskRequest) -> AskResponse:
         raise HTTPException(status_code=400, detail=problem)
 
     try:
+        matches = retrieve(body.question, k=3)
+        print(f"Question: {body.question}")
+        for match in matches:
+            print(f"{match['item']}: {match['score']:.2f}")
+
+        text_by_name = {
+            entry["tool"]["name"]: entry["text"]
+            for entry in store
+        }
+        records = "\n".join(
+            text_by_name[match["item"]]
+            for match in matches
+        )
+
+        system = f"""{SYSTEM_PROMPT}
+Use only the retrieved tool records below to answer. Do not add facts from outside knowledge. If the records do not contain the answer, say that you cannot determine it from the available records.
+
+Retrieved tool records:
+{records}"""
+
         reply = await with_timeout(
             send_message(
-                system=SYSTEM_PROMPT,
+                system=system,
                 messages=[{"role": "user", "content": body.question.strip()}],
                 # Short, friendly prose: a little variety reads naturally,
                 # but low enough that it stays on-task and doesn't wander.

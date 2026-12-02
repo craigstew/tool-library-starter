@@ -3,20 +3,27 @@ import sys
 from retrieval import build_store, retrieve
 
 
-def retrieval(args):
+def main(questions):
+    build_store()
 
-    for arg in args:
-        
-        ans = retrieve(arg)
+    for question in questions:
+        results = retrieve(question, k=3)
+        matches = " | ".join(
+            f"{result['item']} {result['score']:.2f}"
+            for result in results
+        )
+        print(f"{question}\n  -> {matches}")
 
-        print(f"\n {arg}:")
-        for tool in ans:
-            print(f"{tool['item']}, {round(tool['score'], 2)} |")
-        print("\n")
 
-        
+if __name__ == "__main__":
+    main(sys.argv[1:])
 
-retrieval(sys.argv[1:])
+
+
+
+
+
+
 
 
 
