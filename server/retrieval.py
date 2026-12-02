@@ -32,3 +32,21 @@ def build_store():
         text = tool_to_text(tool)
         vector = embed(text)
         store.append({"tool": tool, "text": text, "vector": vector})
+
+
+def retrieve(question, k=3):
+    build_store()
+
+    scored_entries = []
+    q_vector = embed(question)
+    for item in store:
+        score = cosine_similarity(q_vector, item["vector"])
+
+        scored_entries.append({"item": item["tool"]["name"], "score": score})
+
+    scored_entries.sort(
+        key=lambda item: item["score"],
+        reverse=True
+    )
+
+    return scored_entries[:k]
