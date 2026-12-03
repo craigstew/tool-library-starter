@@ -1,4 +1,4 @@
-import { useChat } from "./api/hooks/useChat";
+import { useChat } from "./hooks/useChat";
 import { MessageList } from "./components/MessageList";
 import { ChatForm } from "./components/ChatForm";
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { askQuestion } from "../ask";
-import type { Message } from "../../types";
+import { askQuestion } from "../api/ask";
+import type { Message } from "../types";
 
 export function useChat() {
   const [messages, setMessages] = useState<Message[]>([]);
