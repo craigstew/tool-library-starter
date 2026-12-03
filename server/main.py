@@ -1,17 +1,23 @@
 import time
+import asyncio
+import os
 from contextlib import asynccontextmanager
 from datetime import date
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import (
+    JSONResponse,
+    PlainTextResponse,
+    StreamingResponse,
+)
 from pydantic import BaseModel
 
 from data.loans import loans
 from data.members import members
 from data.tools import tools
-from llm import send_message
+from llm import send_message, stream_message
 from llm_errors import MalformedReplyError, to_http_error, with_timeout
 from retrieval import build_store, retrieve, store, tool_to_context
 
@@ -133,6 +139,10 @@ def get_overdue_loans() -> LoansResponse:
 
 MAX_QUESTION_LENGTH = 500
 
+STREAM_ERROR = "\n[[stream-error]]"
+
+BREAK_STREAM_AFTER = int(os.getenv("BREAK_STREAM_AFTER") or 0)
+
 # Chosen from measured top scores on this data. Clearly out-of-scope
 # questions scored 0.12-0.25; weak but genuine paraphrases scored 0.21-0.30.
 # They overlap, so 0.25 is a trade-off: it turns away weather, prices and
@@ -164,7 +174,7 @@ def validate_question(question):
 
 
 @app.post("/api/ask")
-async def ask(body: AskRequest) -> AskResponse:
+async def ask(body: AskRequest) -> Response:
     problem = validate_question(body.question)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
@@ -179,25 +189,66 @@ async def ask(body: AskRequest) -> AskResponse:
         print(f'[ask] "{question}" ->', " | ".join(f"{m['tool']['name']} {m['score']:.2f}" for m in matches))
 
         if matches[0]["score"] < RELEVANCE_THRESHOLD:
-            return {"answer": NO_MATCH_ANSWER}
+            return PlainTextResponse(NO_MATCH_ANSWER)
 
         records = "\n".join(tool_to_context(m["tool"]) for m in matches)
 
-        reply = await with_timeout(
-            send_message(
-                system=f"{SYSTEM_PROMPT}\n\nTool records:\n{records}",
-                messages=[{"role": "user", "content": question}],
-                # Answering from records is a consistency task: keep it low.
-                temperature=0.2,
-                top_p=0.9,
-            )
+        tokens = stream_message(
+            system=f"{SYSTEM_PROMPT}\n\nTool records:\n{records}",
+            messages=[{"role": "user", "content": question}],   
+            temperature=0.2,
+            top_p=0.9,
         )
 
-        if not reply["content"] or not reply["content"].strip():
-            raise MalformedReplyError("The model returned an empty reply")
+        try:
+            first = await with_timeout(anext(tokens), 20)
 
-        return {"answer": reply["content"].strip()}
+        except StopAsyncIteration:
+            raise MalformedReplyError(
+                "The model returned an empty reply"
+            )
+    
     except Exception as err:
         print("POST /api/ask failed:", type(err).__name__, err)
         status, message = to_http_error(err)
         raise HTTPException(status_code=status, detail=message)
+
+
+    async def rest():
+        chunks_sent = 0
+
+        try:
+            yield first
+            chunks_sent += 1
+
+            async for token in tokens:
+
+                if (
+                    BREAK_STREAM_AFTER > 0
+                    and chunks_sent >= BREAK_STREAM_AFTER
+                ):
+                    raise RuntimeError("Test stream interruption")
+
+                yield token
+                chunks_sent += 1
+
+        except asyncio.CancelledError:
+            print("Browser disconnected. Stopping model stream.")
+            raise
+
+        except Exception as err:
+            print(
+                "POST /api/ask stream failed:",
+                type(err).__name__,
+                err,
+            )
+
+            yield STREAM_ERROR
+
+        finally:
+            await tokens.aclose()
+
+    return StreamingResponse(
+        rest(),
+        media_type="text/plain",
+    )
