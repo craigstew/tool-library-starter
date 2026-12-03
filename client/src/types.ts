@@ -46,3 +46,9 @@ export interface LoansResponse {
 export interface ApiErrorBody {
   detail: string;
 }
+
+export type Message = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+};
