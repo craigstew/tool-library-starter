@@ -1,22 +1,34 @@
-import type { Message } from "../types";
+import type { AssistantMessage, ChatMessage } from "../types";
 
-type MessageListProps = {
-  messages: Message[];
-  loading: boolean;
-};
+interface MessageListProps {
+  messages: ChatMessage[];
+}
 
-export function MessageList({ messages, loading }: MessageListProps) {
+function MessageList({ messages }: MessageListProps) {
   return (
-    <div>
-      {messages.map((message) => (
-        <div key={message.id}>
-          <strong>{message.role === "user" ? "You" : "Assistant"}:</strong>
-
-          <p>{message.content}</p>
-        </div>
+    <ul className="message-list" aria-live="polite">
+      {messages.map((message, index) => (
+        <li key={index} className={message.role}>
+          <strong>{message.role === "user" ? "You" : "Assistant"}:</strong>{" "}
+          {message.content}
+          {message.role === "assistant" && <AssistantState message={message} />}
+        </li>
       ))}
-
-      {loading && <p>Assistant is thinking...</p>}
-    </div>
+    </ul>
   );
 }
+
+// What the user sees for each state of an assistant message.
+function AssistantState({ message }: { message: AssistantMessage }) {
+  return (
+    <>
+      {message.status === "waiting" && <em>Thinking…</em>}
+      {message.status === "streaming" && <span aria-hidden="true"> ▍</span>}
+      {message.status === "error" && (
+        <small role="alert"> [no answer - {message.error}]</small>
+      )}
+    </>
+  );
+}
+
+export default MessageList;

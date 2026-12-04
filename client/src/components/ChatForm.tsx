@@ -1,35 +1,35 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
-type ChatFormProps = {
-  onSend: (question: string) => void;
-  loading: boolean;
-};
+interface ChatFormProps {
+  busy: boolean;
+  onAsk: (question: string) => void;
+}
 
-export function ChatForm({ onSend, loading }: ChatFormProps) {
-  const [question, setQuestion] = useState("");
+function ChatForm({ busy, onAsk }: ChatFormProps) {
+  const [input, setInput] = useState("");
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const question = input.trim();
+    if (!question || busy) return; // no empty questions, no double submits
 
-    if (!question.trim() || loading) return;
-
-    onSend(question);
-    setQuestion("");
-  }
+    setInput("");
+    onAsk(question);
+  };
 
   return (
     <form onSubmit={handleSubmit}>
       <input
-        type="text"
-        value={question}
-        onChange={(e) => setQuestion(e.target.value)}
-        placeholder="Ask something..."
-        disabled={loading}
+        value={input}
+        onChange={(event) => setInput(event.target.value)}
+        placeholder="Ask about the Tool Library…"
+        disabled={busy}
       />
-
-      <button type="submit" disabled={loading || !question.trim()}>
+      <button type="submit" disabled={busy || !input.trim()}>
         Send
       </button>
     </form>
   );
 }
+
+export default ChatForm;

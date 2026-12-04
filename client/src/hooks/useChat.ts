@@ -1,66 +1,46 @@
 import { useState } from "react";
-import { askQuestion } from "../api/ask";
-import type { Message } from "../types";
+import { streamAnswer } from "../api/ask";
+import type { AssistantMessage, ChatMessage } from "../types";
 
-export function useChat() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+type AssistantFields = Partial<Omit<AssistantMessage, "role">>;
 
-  async function sendMessage(question: string) {
-    const trimmedQuestion = question.trim();
+export const useChat = () => {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-    // Prevent empty messages
-    if (!trimmedQuestion) return;
+  const last = messages.at(-1);
+  const busy =
+    last?.role === "assistant" &&
+    (last.status === "waiting" || last.status === "streaming");
 
-    // Prevent sending while another request is running
-    if (loading) return;
+  // Update the newest message with the updater form of setMessages, so we
+  // always change the latest state, not a stale copy from an earlier render.
+  const updateLastMessage = (fields: AssistantFields) => {
+    setMessages((prev) => {
+      const newest = prev.at(-1);
+      if (newest?.role !== "assistant") return prev;
+      return [...prev.slice(0, -1), { ...newest, ...fields }];
+    });
+  };
 
-    setLoading(true);
-    setError("");
-
-    const userMessage: Message = {
-      id: Date.now(),
-      role: "user",
-      content: trimmedQuestion,
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
+  const ask = async (question: string) => {
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: question },
+      { role: "assistant", content: "", status: "waiting", error: null },
+    ]);
 
     try {
-      const response = await askQuestion(trimmedQuestion);
-
-      const assistantMessage: Message = {
-        id: Date.now() + 1,
-        role: "assistant",
-        content: response.answer,
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
+      await streamAnswer(question, (text) =>
+        updateLastMessage({ content: text, status: "streaming" }),
+      );
+      updateLastMessage({ status: "done" });
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.";
-
-      setError(errorMessage);
-
-      const assistantMessage: Message = {
-        id: Date.now() + 1,
-        role: "assistant",
-        content: `Error: ${errorMessage}`,
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-    } finally {
-      setLoading(false);
+      updateLastMessage({
+        status: "error",
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
-  }
-
-  return {
-    messages,
-    loading,
-    error,
-    sendMessage,
   };
-}
+
+  return { messages, busy, ask };
+};
