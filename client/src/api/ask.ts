@@ -1,3 +1,4 @@
+import type { AskRequest } from "../types";
 import { toApiError } from "./client";
 
 // POST /api/ask and read the answer as it arrives. Calls onText with
@@ -11,7 +12,7 @@ export const streamAnswer = async (
   const response = await fetch("/api/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question } satisfies AskRequest),
   });
 
   if (!response.ok) throw await toApiError(response); // errors before streaming are still JSON
